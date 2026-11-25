@@ -2503,11 +2503,26 @@ def create_app(args):
         """Create role-specific kwargs for runtime wrapper injection.
 
         Role functions built above already encapsulate provider host/model/api_key/options,
-        so we intentionally return an empty dict here to prevent base kwargs inheritance
-        from polluting cross-provider role calls.
+        so we return an empty dict by default to prevent base kwargs inheritance from
+        polluting cross-provider role calls. The one exception is the per-role
+        "disable thinking" flag: for a Qwen model on an OpenAI-SDK binding we add
+        extra_body={"chat_template_kwargs": {"enable_thinking": false}}. The OpenAI
+        SDK merges extra_body into the request body, where llama.cpp reads it to skip
+        the model's reasoning tokens (a large latency win on structured tasks such as
+        keyword / entity-relation extraction). Gated on a Qwen model so a real
+        OpenAI/Azure backend never receives the llama.cpp-specific kwarg.
         """
-        _ = role
-        _ = override_meta
+        if getattr(args, f"{role}_disable_thinking", False):
+            settings = resolve_role_llm_settings(role, override_meta)
+            if (
+                "qwen" in (settings["model"] or "").lower()
+                and settings["binding"] in ("openai", "azure_openai")
+            ):
+                return {
+                    "extra_body": {
+                        "chat_template_kwargs": {"enable_thinking": False}
+                    }
+                }
         return {}
 
     llm_timeout = args.llm_timeout

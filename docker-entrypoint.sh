@@ -17,6 +17,13 @@ if [ "${1#-}" != "$1" ]; then
 fi
 
 if [ "$(id -u)" = "0" ]; then
+    # Install additional trusted CA certificates mounted into Debian's
+    # standard drop-in directory (e.g. a corporate root CA for internal
+    # HTTPS endpoints). Nothing mounted there = no-op.
+    if [ -d /usr/local/share/ca-certificates ] \
+        && ls /usr/local/share/ca-certificates/*.crt >/dev/null 2>&1; then
+        update-ca-certificates
+    fi
     # Take ownership of the writable data locations so the dropped-privilege
     # process can read/write them, covering bind-mounts/PVCs whose host content
     # is root-owned. We create+chown /app/data (the default home for all data)

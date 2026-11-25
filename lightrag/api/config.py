@@ -821,6 +821,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         role_aws_session_token = get_env_value(
             f"{prefix}_AWS_SESSION_TOKEN", None, special_none=True
         )
+        # Per-role "disable thinking" flag for Qwen-style reasoning models.
+        # Default False (thinking enabled). When True and the role's model is a
+        # Qwen model on an OpenAI-SDK binding, the role's call sends
+        # chat_template_kwargs={"enable_thinking": false} (see
+        # create_role_llm_model_kwargs in lightrag_server.py).
+        role_disable_thinking = get_env_value(
+            f"{prefix}_DISABLE_THINKING", False, bool
+        )
 
         setattr(args, f"{attr_prefix}_llm_binding", role_binding)
         setattr(args, f"{attr_prefix}_llm_model", role_model)
@@ -834,6 +842,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             args, f"{attr_prefix}_aws_secret_access_key", role_aws_secret_access_key
         )
         setattr(args, f"{attr_prefix}_aws_session_token", role_aws_session_token)
+        setattr(args, f"{attr_prefix}_disable_thinking", role_disable_thinking)
 
         if role_binding == "bedrock" and role_apikey:
             raise SystemExit(
